@@ -49,4 +49,50 @@ describe("tenant isolation", () => {
     const ids = res.body.data.myAppointments.map((a: { id: string }) => a.id);
     expect(ids).toEqual([clinicA.appointment.id]);
   });
+
+  it("does not change the status of an appointment from another clinic", async () => {
+    // öncelikle iki gerçek klinik verisi oluştuuryoruz.
+    const clinicA = await createClinic("clinic-a");
+    const clinicB = await createClinic("clinic-b");
+
+    // Act - A'nın admini B'nin randevusunu iptal etmeye çalışıyor.
+    //  id string olmaya devam ediyor ama cancelled enum değeri olduğu için onu yapmadık
+    const res = await gql(
+      app,
+      clinicA.adminToken,
+      `mutation { updateAppointmentStatus(id: "${clinicB.appointment.id}", status: CANCELLED){ id, status} }`,
+    );
+
+    // Assert 1: istek reddedildi
+    expect(res.body.errors?.[0]?.message).toBe(
+      "Appointment not found or access denied.",
+    );
+    // B nin randevusu veritabannd adeğişmeyecek beklene çıktı.
+    const after = await prisma.appointment.findUnique({
+      where: { id: clinicB.appointment.id },
+    });
+    expect(after?.status).toBe(clinicB.appointment.status);
+  });
+
+  it("does not delete an appointment from another clinic", async () => {
+    const clinicA = await createClinic("clinic-a");
+    const clinicB = await createClinic("clinic-b");
+
+    const res = await gql(
+      app,
+      clinicA.adminToken,
+      `mutation { deleteAppointment(id: "${clinicB.appointment.id}") { success deletedId } }`,
+    );
+
+    expect(res.body.errors).toBeUndefined();
+    expect(res.body.data.deleteAppointment).toEqual({
+      success: false,
+      deletedId: null,
+    });
+
+    const stillThere = await prisma.appointment.findUnique({
+      where: { id: clinicB.appointment.id },
+    });
+    expect(stillThere).not.toBeNull();
+  });
 });
