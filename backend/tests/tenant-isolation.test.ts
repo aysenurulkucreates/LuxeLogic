@@ -95,4 +95,61 @@ describe("tenant isolation", () => {
     });
     expect(stillThere).not.toBeNull();
   });
+
+  it("lets clinic A cancel its own appointment.", async () => {
+    const clinicA = await createClinic("clinic-a");
+
+    const res = await gql(
+      app,
+      clinicA.adminToken,
+      `mutation{ updateAppointmentStatus(id: "${clinicA.appointment.id}", status: CANCELLED) {id, status } }`,
+    );
+
+    expect(res.body.errors).toBeUndefined();
+    expect(res.body.data.updateAppointmentStatus.status).toBe("CANCELLED");
+
+    const after = await prisma.appointment.findUnique({
+      where: { id: clinicA.appointment.id },
+    });
+    expect(after?.status).toBe("CANCELLED");
+  });
+
+  it("lets clinic A delete its own appointment.", async () => {
+    const clinicA = await createClinic("clinic-a");
+
+    const res = await gql(
+      app,
+      clinicA.adminToken,
+      `mutation { deleteAppointment(id: "${clinicA.appointment.id}") { success, deletedId } }`,
+    );
+
+    expect(res.body.errors).toBeUndefined();
+    expect(res.body.data.deleteAppointment).toEqual({
+      success: true,
+      deletedId: clinicA.appointment.id,
+    });
+
+    const gone = await prisma.appointment.findUnique({
+      where: { id: clinicA.appointment.id },
+    });
+    expect(gone).toBeNull();
+  });
+
+  it("lets a doctor cancel their own appointment", async () => {
+    const clinicA = await createClinic("clinic-a");
+
+    const res = await gql(
+      app,
+      clinicA.doctorToken,
+      `mutation { updateAppointmentStatus(id: "${clinicA.appointment.id}", status: CANCELLED) {id, status } }`,
+    );
+
+    expect(res.body.errors).toBeUndefined();
+    expect(res.body.data.updateAppointmentStatus.status).toBe("CANCELLED");
+
+    const after = await prisma.appointment.findUnique({
+      where: { id: clinicA.appointment.id },
+    });
+    expect(after?.status).toBe("CANCELLED");
+  });
 });
