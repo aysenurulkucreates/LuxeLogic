@@ -152,4 +152,59 @@ describe("tenant isolation", () => {
     });
     expect(after?.status).toBe("CANCELLED");
   });
+
+  it("doesn't let a doctor cancel another doctor's appointment status in the same clinic", async () => {
+    const clinicA = await createClinic("clinic-a");
+
+    // giriş yapabilen kullanıcı
+    const otherDoctorUser = await prisma.user.create({
+      data: {
+        email: "doctor2@clinic-a.test",
+        password: "not-used-in-tests",
+        role: "DOCTOR",
+        tenantId: clinicA.tenant.id,
+      },
+    });
+
+    // persoel kaydı
+    const otherDoctor = await prisma.staff.create({
+      data: {
+        tenantId: clinicA.tenant.id,
+        name: "Kerem Yildiz",
+        email: "doctor2@clinic-a.test",
+        phone: "5555523364",
+        expertise: "Dermatology",
+        workDays: ["MON", "TUE"],
+        role: "DOCTOR",
+        userId: otherDoctorUser.id,
+      },
+    });
+
+    // ikinci doktorun randevusu
+    const otherAppointment = await prisma.appointment.create({
+      data: {
+        tenantId: clinicA.tenant.id,
+        customerId: clinicA.customer.id,
+        staffId: otherDoctor.id,
+        startTime: new Date("2027-01-11T10:00:00Z"),
+        endTime: new Date("2027-01-11T10:30:00Z"),
+        price: 500,
+      },
+    });
+
+    // ilk doktor ikinci doktorun randevusunu iptal etmeye çalışıyor.
+    const res = await gql(
+      app,
+      clinicA.doctorToken,
+      `mutation { updateAppointmentStatus(id: "${otherAppointment.id}", status: CANCELLED) { id, status } }`,
+    );
+    expect(res.body.errors?.[0]?.message).toBe(
+      "Appointment not found or access denied.",
+    );
+
+    const after = await prisma.appointment.findUnique({
+      where: { id: otherAppointment.id },
+    });
+    expect(after?.status).toBe(otherAppointment.status);
+  });
 });
