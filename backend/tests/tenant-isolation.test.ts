@@ -207,4 +207,29 @@ describe("tenant isolation", () => {
     });
     expect(after?.status).toBe(otherAppointment.status);
   });
+
+  it("does not return a customer from another clinic", async () => {
+    const clinicA = await createClinic("clinic-a");
+    const clinicB = await createClinic("clinic-b");
+
+    const res = await gql(
+      app,
+      clinicA.adminToken,
+      `{ getCustomer(id: "${clinicB.customer.id}"), {id} }`,
+    );
+
+    expect(res.body.errors).toBeUndefined();
+    expect(res.body.data.getCustomer).toBeNull();
+  });
+
+  it("lists only the customers of the user's own clinic", async () => {
+    const clinicA = await createClinic("clinic-a");
+    await createClinic("clinic-b");
+
+    const res = await gql(app, clinicA.adminToken, `{ myCustomers{ id } }`);
+
+    expect(res.body.errors).toBeUndefined();
+    const ids = res.body.data.myCustomers.map((a: { id: string }) => a.id);
+    expect(ids).toEqual([clinicA.customer.id]);
+  });
 });
