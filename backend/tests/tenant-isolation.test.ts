@@ -232,4 +232,25 @@ describe("tenant isolation", () => {
     const ids = res.body.data.myCustomers.map((a: { id: string }) => a.id);
     expect(ids).toEqual([clinicA.customer.id]);
   });
+
+  it("does not update a customer from another clinic", async () => {
+    const clinicA = await createClinic("clinic-a");
+    const clinicB = await createClinic("clinic-b");
+
+    const res = await gql(
+      app,
+      clinicA.adminToken,
+      `mutation { updateCustomer(id: "${clinicB.customer.id}", input: { name: "Changed Name" }) { id, name } }`,
+    );
+
+    expect(res.body.errors?.[0]?.message).toBe(
+      "Customer not found or access denied.",
+    );
+
+    const after = await prisma.customer.findUnique({
+      where: { id: clinicB.customer.id },
+    });
+
+    expect(after?.name).toBe(clinicB.customer.name);
+  });
 });
