@@ -196,7 +196,8 @@ The app runs at `http://localhost:5173`. Sign up to create a clinic; you'll be i
 - [x] Profile updates: zod validation, and the current password is required to change the email or password
 - [ ] zod for staff updates; remove the remaining `any` types in resolver arguments
 - [ ] Server-side record locking
-- [ ] Tenant isolation and critical-flow tests
+- [x] Integration test setup: Vitest and Supertest against a separate test database
+- [ ] Tenant isolation and critical-flow tests (appointments and customers done; products, sales and staff next)
 - [ ] 14-day trial and suspension for clinics
 - [ ] Docker, CI (lint, test, build) and deployment
 - [ ] Demo account with seed data
