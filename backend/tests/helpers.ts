@@ -89,6 +89,24 @@ export async function createClinic(slug: string) {
     },
   });
 
+  const product = await prisma.product.create({
+    data: {
+      tenantId: tenant.id,
+      name: "Hyluronic Serum",
+      category: "Skincare",
+      price: 450,
+    },
+  });
+
+  const sale = await prisma.sale.create({
+    data: {
+      tenantId: tenant.id,
+      productId: product.id,
+      customerId: customer.id,
+      totalPrice: 450,
+    },
+  });
+
   return {
     tenant,
     admin,
@@ -96,6 +114,8 @@ export async function createClinic(slug: string) {
     doctor,
     customer,
     appointment,
+    product,
+    sale,
     adminToken: tokenFor(admin),
     doctorToken: tokenFor(doctorUser),
   };
