@@ -182,7 +182,7 @@ The app runs at `http://localhost:5173`. Sign up to create a clinic; you'll be i
 - Staff and profile updates don't use zod schemas yet.
 - The platform admin currently uses an unscoped database client; it will get its own limited set of queries.
 - Sign-in rate limits are kept in memory, so they reset when the server restarts and aren't shared between instances.
-- No automated tests yet.
+- Tests so far cover tenant isolation and in-clinic authorization for appointments and customers; products, sales and staff are next.
 
 ---
 
