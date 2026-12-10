@@ -253,4 +253,27 @@ describe("tenant isolation", () => {
 
     expect(after?.name).toBe(clinicB.customer.name);
   });
+
+  it("does not delete a customer from another clinic", async () => {
+    const clinicA = await createClinic("clinic-a");
+    const clinicB = await createClinic("clinic-b");
+
+    const res = await gql(
+      app,
+      clinicA.adminToken,
+      `mutation { deleteCustomer(id: "${clinicB.customer.id}") { success, deletedId } }`,
+    );
+
+    console.log(JSON.stringify(res.body, null, 2));
+
+    expect(res.body.errors?.[0]?.message).toBe(
+      "Customer not found or access denied.",
+    );
+
+    const after = await prisma.customer.findUnique({
+      where: { id: clinicB.customer.id },
+    });
+
+    expect(after?.deletedAt).toBeNull();
+  });
 });
