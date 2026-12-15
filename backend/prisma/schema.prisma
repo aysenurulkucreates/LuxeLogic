@@ -158,7 +158,7 @@ model Sale {
   product   Product @relation(fields: [productId, tenantId], references: [id, tenantId])
 
   customerId String?
-  customer   Customer? @relation(fields: [customerId], references: [id])
+  customer   Customer? @relation(fields: [customerId, tenantId], references: [id, tenantId], onDelete: NoAction)
 
   quantity   Int     @default(1)
   totalPrice Decimal  @db.Decimal(10, 2)

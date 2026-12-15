@@ -117,4 +117,49 @@ describe("tenant scope layer", () => {
       expect(after).not.toBeNull();
     });
   });
+
+  describe("cross-tenant relations", () => {
+    it("rejects a sale linked to another clinic's customer", async () => {
+      const clinicA = await createClinic("clinic-a");
+      const clinicB = await createClinic("clinic-b");
+
+      const dbA = createDb({
+        role: "TENANT_ADMIN",
+        tenantId: clinicA.tenant.id,
+      });
+
+      const attempt = dbA!.sale.create({
+        data: {
+          tenantId: clinicA.tenant.id,
+          productId: clinicA.product.id,
+          customerId: clinicB.customer.id,
+          quantity: 1,
+          totalPrice: 10,
+        },
+      });
+
+      await expect(attempt).rejects.toMatchObject({ code: "P2003" });
+    });
+
+    it("allows a sale linked to the clinic's own customer", async () => {
+      const clinicA = await createClinic("clinic-a");
+
+      const dbA = createDb({
+        role: "TENANT_ADMIN",
+        tenantId: clinicA.tenant.id,
+      });
+
+      const sale = await dbA!.sale.create({
+        data: {
+          tenantId: clinicA.tenant.id,
+          productId: clinicA.product.id,
+          customerId: clinicA.customer.id,
+          quantity: 1,
+          totalPrice: 10,
+        },
+      });
+
+      expect(sale.customerId).toBe(clinicA.customer.id);
+    });
+  });
 });
