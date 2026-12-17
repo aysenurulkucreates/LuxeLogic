@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import prisma from "../src/lib/prisma";
 import { createDb } from "../src/context/context";
 import { createClinic, resetDb } from "./helpers";
+import { create } from "domain";
 
 describe("tenant scope layer", () => {
   beforeEach(async () => {
@@ -160,6 +161,69 @@ describe("tenant scope layer", () => {
       });
 
       expect(sale.customerId).toBe(clinicA.customer.id);
+    });
+  });
+
+  describe("writes cannot cross tenants", () => {
+    it("upsert cannot change another clinic's customer", async () => {
+      const clinicA = await createClinic("clinic-a");
+      const clinicB = await createClinic("clinic-b");
+      const dbA = createDb({
+        role: "TENANT_ADMIN",
+        tenantId: clinicA.tenant.id,
+      });
+
+      await dbA!.customer.upsert({
+        where: { id: clinicB.customer.id },
+        update: { name: "Hacked" },
+        create: {
+          name: "new",
+          email: "new@test.com",
+          phone: "000",
+          tenantId: clinicB.tenant.id,
+        },
+      });
+
+      const bCustomer = await prisma.customer.findUnique({
+        where: { id: clinicB.customer.id },
+      });
+
+      expect(bCustomer?.name).toBe(clinicB.customer.name);
+    });
+
+    it("create always writes to the caller's clinic", async () => {
+      const clinicA = await createClinic("clinic-a");
+      const clinicB = await createClinic("clinic-b");
+      const dbA = createDb({
+        role: "TENANT_ADMIN",
+        tenantId: clinicA.tenant.id,
+      });
+
+      const created = await dbA!.customer.create({
+        data: {
+          name: "x",
+          email: "x@test.com",
+          phone: "000",
+          tenantId: clinicB.tenant.id,
+        },
+      });
+      expect(created.tenantId).toBe(clinicA.tenant.id);
+    });
+
+    it("updates cannot move a record to another clinic", async () => {
+      const clinicA = await createClinic("clinic-a");
+      const clinicB = await createClinic("clinic-b");
+      const dbA = createDb({
+        role: "TENANT_ADMIN",
+        tenantId: clinicA.tenant.id,
+      });
+
+      const updated = await dbA!.customer.update({
+        where: { id: clinicA.customer.id },
+        data: { tenantId: clinicB.tenant.id },
+      });
+
+      expect(updated.tenantId).toBe(clinicA.tenant.id);
     });
   });
 });
