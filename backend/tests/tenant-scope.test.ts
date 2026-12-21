@@ -226,4 +226,67 @@ describe("tenant scope layer", () => {
       expect(updated.tenantId).toBe(clinicA.tenant.id);
     });
   });
+
+  describe("user and tenant models", () => {
+    it("user: findMany returns only the clinic's own user", async () => {
+      const clinicA = await createClinic("clinic-a");
+      const clinicB = await createClinic("clinic-b");
+      const dbA = createDb({
+        role: "TENANT_ADMIN",
+        tenantId: clinicA.tenant.id,
+      });
+
+      const users = await dbA!.user.findMany();
+
+      const ids = users.map((u) => u.id).sort();
+      const expected = [clinicA.admin.id, clinicA.doctorUser.id].sort();
+      expect(ids).toEqual(expected);
+
+      const bAdmin = await prisma.user.findUnique({
+        where: { id: clinicB.admin.id },
+      });
+
+      expect(bAdmin).not.toBeNull();
+    });
+
+    it("tenant: another clinic can't be read, even with include", async () => {
+      const clinicA = await createClinic("clinic-a");
+      const clinicB = await createClinic("clinic-b");
+      const dbA = createDb({
+        role: "TENANT_ADMIN",
+        tenantId: clinicA.tenant.id,
+      });
+
+      const found = await dbA!.tenant.findUnique({
+        where: { id: clinicB.tenant.id },
+        include: { customer: true },
+      });
+
+      expect(found).toBeNull();
+
+      const bClinic = await prisma.tenant.findUnique({
+        where: { id: clinicB.tenant.id },
+      });
+      expect(bClinic).not.toBeNull();
+    });
+
+    it("tenant: can't be created through the scoped client", async () => {
+      const clinicA = await createClinic("clinic-a");
+      const dbA = createDb({
+        role: "TENANT_ADMIN",
+        tenantId: clinicA.tenant.id,
+      });
+
+      const attempt = dbA!.tenant.create({
+        data: { name: "Clinic C", slug: "clinic-c" },
+      });
+
+      await expect(attempt).rejects.toThrow("can't be created");
+
+      const clinicC = await prisma.tenant.findUnique({
+        where: { slug: "clinic-c" },
+      });
+      expect(clinicC).toBeNull();
+    });
+  });
 });
