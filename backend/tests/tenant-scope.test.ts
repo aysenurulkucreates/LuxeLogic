@@ -162,6 +162,51 @@ describe("tenant scope layer", () => {
 
       expect(sale.customerId).toBe(clinicA.customer.id);
     });
+
+    it("rejects a staff member linked to another clinic's user", async () => {
+      const clinicA = await createClinic("clinic-a");
+      const clinicB = await createClinic("clinic-b");
+      const dbA = createDb({
+        role: "TENANT_ADMIN",
+        tenantId: clinicA.tenant.id,
+      });
+
+      const attempt = dbA!.staff.create({
+        data: {
+          tenantId: clinicA.tenant.id,
+          name: "Test Staff",
+          email: "staff@test.com",
+          phone: "55500000000",
+          expertise: "Aesthetics",
+          workDays: ["MON"],
+          userId: clinicB.admin.id,
+        },
+      });
+
+      await expect(attempt).rejects.toMatchObject({ code: "P2003" });
+    });
+
+    it("allows a staff member linked to the clinic's own user", async () => {
+      const clinicA = await createClinic("clinic-a");
+      const dbA = createDb({
+        role: "TENANT_ADMIN",
+        tenantId: clinicA.tenant.id,
+      });
+
+      const staff = await dbA!.staff.create({
+        data: {
+          tenantId: clinicA.tenant.id,
+          name: "Test staff 2",
+          email: "staff2@test.com",
+          phone: "5555500000",
+          expertise: "Aetshetics",
+          workDays: ["MON"],
+          userId: clinicA.admin.id,
+        },
+      });
+
+      expect(staff.userId).toBe(clinicA.admin.id);
+    });
   });
 
   describe("writes cannot cross tenants", () => {
@@ -268,6 +313,21 @@ describe("tenant scope layer", () => {
         where: { id: clinicB.tenant.id },
       });
       expect(bClinic).not.toBeNull();
+    });
+
+    it("tenant: the clinic can read itself", async () => {
+      const clinicA = await createClinic("clinic-a");
+      const dbA = createDb({
+        role: "TENANT_ADMIN",
+        tenantId: clinicA.tenant.id,
+      });
+
+      const own = await dbA!.tenant.findUnique({
+        where: { id: clinicA.tenant.id },
+      });
+
+      expect(own).not.toBeNull();
+      expect(own!.id).toBe(clinicA.tenant.id);
     });
 
     it("tenant: can't be created through the scoped client", async () => {

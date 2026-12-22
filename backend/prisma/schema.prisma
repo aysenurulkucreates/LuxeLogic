@@ -52,6 +52,7 @@ model User {
   createdAt DateTime @default(now())
 
   @@index([tenantId])
+  @@unique([id, tenantId])
 }
 
 // bone characteristics defined for customers.
@@ -92,7 +93,7 @@ model Staff {
   role Role @default(STAFF)
 
   userId String? @unique
-  user   User?   @relation(fields: [userId], references: [id])
+  user   User?   @relation(fields: [userId, tenantId], references: [id, tenantId], onDelete: NoAction)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -102,6 +103,7 @@ model Staff {
 
   @@index([tenantId, email])
   @@unique([id, tenantId])
+  @@unique([userId, tenantId])
 }
 
 // bone characteristics for products.
