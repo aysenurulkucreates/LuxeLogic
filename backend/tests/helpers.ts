@@ -2,6 +2,7 @@ import request from "supertest";
 import jwt from "jsonwebtoken";
 import type { Express } from "express";
 import prisma from "../src/lib/prisma.js";
+import { io as ioClient, type Socket } from "socket.io-client";
 
 // Her testten önce: bütün tabloları boşalt.
 // Sıra önemli: önce başka tablolara bağlı olanlar (çocuklar), en son Tenant.
@@ -127,4 +128,21 @@ export function gql(app: Express, token: string, query: string) {
     .post("/graphql")
     .set("Authorization", `Bearer ${token}`)
     .send({ query });
+}
+
+// Tarayıcı gibi bağlanır: başarılıysa socket'i verir, reddedilirse hata fırlatır.
+export function connectSocket(port: number, token?: string): Promise<Socket> {
+  const socket = ioClient(`http://localhost:${port}`, {
+    auth: { token },
+    forceNew: true, // her çağrıda ayrı bağlantı (A ve B karışmasın)
+    reconnection: false, // reddedilince tekrar tekrar denemesin
+  });
+
+  return new Promise((resolve, reject) => {
+    socket.on("connect", () => resolve(socket));
+    socket.on("connect_error", (error) => {
+      socket.close();
+      reject(error);
+    });
+  });
 }
