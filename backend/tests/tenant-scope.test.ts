@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import prisma from "../src/lib/prisma";
 import { createDb } from "../src/context/context";
 import { createClinic, resetDb } from "./helpers";
-import { create } from "domain";
 
 describe("tenant scope layer", () => {
   beforeEach(async () => {
