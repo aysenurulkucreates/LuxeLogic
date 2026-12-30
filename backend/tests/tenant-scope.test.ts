@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import prisma from "../src/lib/prisma";
 import { createDb } from "../src/context/context";
 import { createClinic, resetDb } from "./helpers";
+import { getOverlapTarget } from "../src/lib/appointmentConflict";
 
 describe("tenant scope layer", () => {
   beforeEach(async () => {
@@ -346,6 +347,41 @@ describe("tenant scope layer", () => {
         where: { slug: "clinic-c" },
       });
       expect(clinicC).toBeNull();
+    });
+  });
+
+  describe("double booking constraint", () => {
+    it("rejects an overlapping appointment for the same doctor", async () => {
+      const clinicA = await createClinic("clinic-a");
+
+      const customer = await prisma.customer.create({
+        data: {
+          tenantId: clinicA.tenant.id,
+          name: "Test",
+          email: "test@com",
+          phone: "555555555",
+        },
+      });
+
+      const error = await prisma.appointment
+        .create({
+          data: {
+            tenantId: clinicA.tenant.id,
+            staffId: clinicA.doctor.id,
+            customerId: customer.id,
+            startTime: new Date("2027-01-10T10:15:00Z"),
+            endTime: new Date("2027-01-10T10:45:00Z"),
+            price: 50,
+          },
+        })
+        .catch((e) => e);
+
+      expect(getOverlapTarget(error)).toBe("staff");
+
+      const appointmentCount = await prisma.appointment.count({
+        where: { tenantId: clinicA.tenant.id },
+      });
+      expect(appointmentCount).toBe(1);
     });
   });
 });
