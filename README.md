@@ -135,7 +135,7 @@ Any authentication error, from GraphQL or Socket.io, ends the session in one pla
 
 - Node.js 20.19 or later (required by Vite 7; the backend scripts also use `--env-file`)
 - A running PostgreSQL server. You don't need to create the database yourself: `prisma migrate dev` creates it.
-- Port 4000 (backend) and 5173 (frontend) free. Both are currently fixed in the code.
+- Port 4000 (backend) and 5173 (frontend) free. The backend port is fixed in the code; 5173 is Vite's default and must match `FRONTEND_URL`.
 
 ### Backend
 
@@ -150,6 +150,7 @@ Fill in `.env`:
 ```dotenv
 DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/luxelogic"
 JWT_SECRET="a-long-random-string"
+FRONTEND_URL="http://localhost:5173"
 ```
 
 Apply the migrations, generate the Prisma client and start the server:
@@ -167,6 +168,7 @@ The GraphQL API runs at `http://localhost:4000/graphql`.
 ```bash
 cd frontend
 npm install
+cp .env.example .env
 npm run dev
 ```
 
@@ -176,7 +178,7 @@ The app runs at `http://localhost:5173`. Sign up to create a clinic; you'll be i
 
 ## Known limitations
 
-- API and socket URLs, the backend port and the allowed CORS origins are hard-coded for local development.
+- The backend port is hard-coded.
 - Record locking is enforced in the UI only; the server doesn't yet reject a save on a locked record.
 - Staff contact details are readable by every role through the staff list query (the secretary needs the doctor list when booking).
 - Staff updates don't use a zod schema yet.

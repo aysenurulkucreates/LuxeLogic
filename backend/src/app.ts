@@ -29,13 +29,17 @@ import { userResolvers } from "./graphql/users/user.resolvers.js";
 // Uygulamayı kurar ama port açmaz. Sunucuyu index.ts başlatır;
 // testler ise bu fonksiyonu çağırıp app'i supertest'e verir.
 export async function createApp() {
+  const frontendUrl = process.env.FRONTEND_URL;
+  if (!frontendUrl) {
+    throw new Error("FRONTEND_URL is not set.");
+  }
   const app = express();
   const httpServer = http.createServer(app);
 
   // Socket.io için modern kurulum
   const io = new Server(httpServer, {
     cors: {
-      origin: ["http://localhost:3000", "http://localhost:5173"],
+      origin: frontendUrl,
       methods: ["GET", "POST"],
     },
   });
@@ -72,7 +76,7 @@ export async function createApp() {
 
   app.use(
     "/graphql",
-    cors(),
+    cors({ origin: frontendUrl }),
     express.json(),
     expressMiddleware(server, {
       context: async ({ req }) => await createContext({ req, io }),

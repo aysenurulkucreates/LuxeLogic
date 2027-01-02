@@ -21,7 +21,7 @@ if (storedToken && isTokenExpired(storedToken)) {
 
 // 1. Backend bağlantı adresimiz
 const httpLink = createHttpLink({
-  uri: "http://localhost:4000/graphql",
+  uri: `${import.meta.env.VITE_API_URL}/graphql`,
 });
 
 // 2. Her isteğe token ekleyen "gözlük" yapısı

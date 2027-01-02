@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { io } from "socket.io-client";
 import { endSession } from "../lib/session";
 
-const SOCKET_URL = "http://localhost:4000";
+const SOCKET_URL = import.meta.env.VITE_API_URL;
 
 // Tüm sayfaların paylaştığı tek bağlantı. autoConnect kapalı: bağlantı ancak
 // bir component useSocket ile abone olunca açılır.
